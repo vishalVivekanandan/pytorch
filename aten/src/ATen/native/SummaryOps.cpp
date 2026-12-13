@@ -29,7 +29,8 @@ Tensor _bincount_cpu_template(
     TORCH_CHECK(false, "minlength should be >= 0");
   }
   if (self.dim() == 1 && self.numel() == 0) {
-    return at::zeros({minlength}, kLong);
+    return weights.defined() ? at::zeros({minlength}, weights.options())
+                             : at::zeros({minlength}, kLong);
   }
   if (self.dim() != 1 || *self.min().const_data_ptr<input_t>() < 0) {
     TORCH_CHECK(false, "bincount only supports 1-d non-negative integral inputs.");

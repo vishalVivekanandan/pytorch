@@ -256,6 +256,9 @@ Tensor _bincount_cuda_template(
     TORCH_CHECK(false, "minlength should be >= 0");
   }
   if (self.dim() == 1 && self.numel() == 0) {
+    if (weights.defined()) {
+      return at::zeros({minlength}, weights.options());
+    }
     return at::zeros(
         {minlength},
         kLong,

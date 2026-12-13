@@ -17,7 +17,8 @@ Tensor _bincount_mps(const Tensor& self, const std::optional<Tensor>& weights_op
   TORCH_CHECK(minlength >= 0, "minlength should be >= 0");
 
   if (self.dim() == 1 && self.numel() == 0) {
-    return at::zeros({minlength}, kLong, std::nullopt /* layout */, kMPS, std::nullopt /* pin_memory */);
+    const auto dtype = weights.defined() ? kFloat : kLong;
+    return at::zeros({minlength}, dtype, std::nullopt /* layout */, kMPS, std::nullopt /* pin_memory */);
   }
   TORCH_CHECK(self.dim() == 1, "bincount only supports 1-d non-negative integral inputs.");
 

@@ -1312,6 +1312,14 @@ class TestReductionsDevice(TestCase):
         # 1-d input with no elements and specified minlength
         self.assertEqual(torch.bincount(torch.tensor([], device=device, dtype=torch.long), minlength=10),
                          torch.zeros(10, dtype=torch.long, device=device))
+        # 1-d input with no elements and weights: dtype must match the non-empty case
+        w_dtypes = (torch.float,) if torch.device(device).type == "mps" else (torch.float, torch.double)
+        for w_dtype in w_dtypes:
+            empty_w = torch.tensor([], device=device, dtype=w_dtype)
+            nonempty_dtype = torch.bincount(torch.tensor([0], device=device),
+                                            torch.tensor([1.], device=device, dtype=w_dtype)).dtype
+            self.assertEqual(torch.bincount(torch.tensor([], device=device, dtype=torch.long), empty_w, minlength=3),
+                             torch.zeros(3, device=device, dtype=nonempty_dtype))
 
         # test tensor method without weights
         long_counts = torch.tensor(
