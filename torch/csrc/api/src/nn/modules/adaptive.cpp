@@ -89,6 +89,9 @@ ASMoutput AdaptiveLogSoftmaxWithLossImpl::forward(
         "1D target tensor expects 2D input tensors, but found inputs with sizes ",
         input_.sizes(),
         ".");
+    TORCH_CHECK(
+        input_.size(0) == target_.size(0),
+        "Input and target should have the same size in the batch dimension.");
   } else {
     TORCH_CHECK(
         input_.dim() == 1,

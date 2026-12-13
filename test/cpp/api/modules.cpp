@@ -2671,6 +2671,16 @@ TEST_F(ModulesTest, AdaptiveLogSoftmaxWithLoss) {
   }
 }
 
+TEST_F(ModulesTest, AdaptiveLogSoftmaxWithLossBatchSizeMismatch) {
+  AdaptiveLogSoftmaxWithLoss asfm(
+      AdaptiveLogSoftmaxWithLossOptions(8, 4, {2}).div_value(2.));
+  auto x = torch::randn({4, 8});
+  auto y = torch::tensor({0, 1}, torch::kLong);
+  ASSERT_THROWS_WITH(
+      asfm(x, y),
+      "Input and target should have the same size in the batch dimension");
+}
+
 TEST_F(ModulesTest, Softmax2d) {
   Softmax2d m;
   auto input = torch::arange(24, torch::kFloat).reshape({1, 2, 3, 4});
