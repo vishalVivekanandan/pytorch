@@ -29,8 +29,19 @@ class DistributedSampler : public Sampler<BatchRequest> {
       : size_(size),
         num_replicas_(num_replicas),
         rank_(rank),
-
-        allow_duplicates_(allow_duplicates) {}
+        allow_duplicates_(allow_duplicates) {
+    TORCH_CHECK(
+        num_replicas > 0,
+        "num_replicas must be positive, but got ",
+        num_replicas);
+    TORCH_CHECK(
+        rank < num_replicas,
+        "Invalid rank ",
+        rank,
+        ", rank should be in the interval [0, ",
+        num_replicas - 1,
+        "]");
+  }
 
   /// Set the epoch for the current enumeration. This can be used to alter the
   /// sample selection and shuffling behavior.

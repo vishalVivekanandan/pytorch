@@ -902,6 +902,19 @@ TEST(DataTest, DistributedRandomSamplerMultiReplicaProduceCorrectSamples) {
   }
 }
 
+TEST(DataTest, DistributedSamplersRejectInvalidRankAndReplicas) {
+  ASSERT_THROWS_WITH(
+      samplers::DistributedRandomSampler(10, /*num_replicas=*/2, /*rank=*/2),
+      "Invalid rank 2");
+  ASSERT_THROWS_WITH(
+      samplers::DistributedSequentialSampler(
+          10, /*num_replicas=*/2, /*rank=*/5),
+      "Invalid rank 5");
+  ASSERT_THROWS_WITH(
+      samplers::DistributedSequentialSampler(10, /*num_replicas=*/0),
+      "num_replicas must be positive");
+}
+
 TEST(DataTest, CanSaveAndLoadDistributedRandomSampler) {
   {
     samplers::DistributedRandomSampler a(10);
