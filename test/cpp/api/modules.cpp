@@ -1285,6 +1285,13 @@ TEST_F(ModulesTest, EmbeddingBagFromPretrained) {
       embeddingbag(input), torch::tensor({2.5000, 3.7000, 4.6500})));
 }
 
+TEST_F(ModulesTest, EmbeddingBagPaddingIdxIsZeroInitialized) {
+  EmbeddingBag bag(EmbeddingBagOptions(10, 3).padding_idx(2));
+  ASSERT_TRUE(torch::equal(bag->weight[2], torch::zeros({3})));
+  EmbeddingBag bag_neg(EmbeddingBagOptions(10, 3).padding_idx(-1));
+  ASSERT_TRUE(torch::equal(bag_neg->weight[9], torch::zeros({3})));
+}
+
 TEST_F(ModulesTest, AlphaDropout) {
   AlphaDropout alpha_dropout(0.5);
   torch::Tensor x = torch::ones(100, torch::requires_grad());

@@ -125,12 +125,12 @@ void EmbeddingBagImpl::reset() {
 }
 
 void EmbeddingBagImpl::reset_parameters() {
+  torch::nn::init::normal_(weight);
   auto const& padding_idx_opt = options.padding_idx();
   if (padding_idx_opt.has_value()) {
     torch::NoGradGuard no_grad;
     weight[*padding_idx_opt].fill_(0);
   }
-  torch::nn::init::normal_(weight);
 }
 
 torch::Tensor EmbeddingBagImpl::forward(
