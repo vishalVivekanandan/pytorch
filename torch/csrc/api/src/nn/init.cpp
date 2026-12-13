@@ -24,8 +24,12 @@ struct Fan {
       in = tensor.size(1);
       out = tensor.size(0);
     } else {
-      in = tensor.size(1) * tensor[0][0].numel();
-      out = tensor.size(0) * tensor[0][0].numel();
+      int64_t receptive_field_size = 1;
+      for (const auto s : tensor.sizes().slice(2)) {
+        receptive_field_size *= s;
+      }
+      in = tensor.size(1) * receptive_field_size;
+      out = tensor.size(0) * receptive_field_size;
     }
   }
 
@@ -245,7 +249,9 @@ std::tuple<int64_t, int64_t> _calculate_fan_in_and_fan_out(
     const auto num_output_fmaps = tensor.size(0);
     int64_t receptive_field_size = 1;
     if (tensor.dim() > 2) {
-      receptive_field_size = tensor[0][0].numel();
+      for (const auto s : tensor.sizes().slice(2)) {
+        receptive_field_size *= s;
+      }
     }
     fan_in = num_input_fmaps * receptive_field_size;
     fan_out = num_output_fmaps * receptive_field_size;

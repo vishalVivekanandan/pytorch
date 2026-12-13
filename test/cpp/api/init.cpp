@@ -129,3 +129,13 @@ TEST(InitTest, CanInitializeCnnWithOrthogonal) {
   torch::nn::Conv2d conv_layer(torch::nn::Conv2dOptions(3, 2, 3).stride(2));
   torch::nn::init::orthogonal_(conv_layer->named_parameters()["weight"]);
 }
+
+TEST(InitTest, FanWithZeroSizedLeadingDims) {
+  auto [fan_in, fan_out] =
+      torch::nn::init::_calculate_fan_in_and_fan_out(torch::empty({4, 0, 3}));
+  ASSERT_EQ(fan_in, 0);
+  ASSERT_EQ(fan_out, 12);
+  auto w = torch::empty({0, 3, 5});
+  ASSERT_NO_THROW(torch::nn::init::xavier_uniform_(w));
+  ASSERT_NO_THROW(torch::nn::init::xavier_normal_(w));
+}
