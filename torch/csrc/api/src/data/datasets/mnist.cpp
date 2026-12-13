@@ -75,7 +75,11 @@ Tensor read_images(const std::string& root, bool train) {
 
   auto tensor =
       torch::empty({count, 1, kImageRows, kImageColumns}, torch::kByte);
-  images.read(reinterpret_cast<char*>(tensor.data_ptr()), tensor.numel());
+  TORCH_CHECK(
+      images.read(reinterpret_cast<char*>(tensor.data_ptr()), tensor.numel()),
+      "Images file at ",
+      path,
+      " is truncated");
   return tensor.to(torch::kFloat32).div_(255);
 }
 
@@ -91,7 +95,11 @@ Tensor read_targets(const std::string& root, bool train) {
   expect_int32(targets, count);
 
   auto tensor = torch::empty(count, torch::kByte);
-  targets.read(reinterpret_cast<char*>(tensor.data_ptr()), count);
+  TORCH_CHECK(
+      targets.read(reinterpret_cast<char*>(tensor.data_ptr()), count),
+      "Targets file at ",
+      path,
+      " is truncated");
   return tensor.to(torch::kInt64);
 }
 } // namespace

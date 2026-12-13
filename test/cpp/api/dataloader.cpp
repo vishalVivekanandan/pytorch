@@ -10,6 +10,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
+#include <fstream>
 #include <future>
 #include <iostream>
 #include <iterator>
@@ -900,6 +902,30 @@ TEST(DataTest, DistributedRandomSamplerMultiReplicaProduceCorrectSamples) {
     std::vector<size_t> output2{0, 1, 2, 3, 4, 5, 6, 7, 8};
     test_function(false, local_sample_count, output2, batch_size);
   }
+}
+
+TEST(DataTest, MNISTThrowsOnTruncatedFiles) {
+  auto dir = c10::make_tempdir();
+  auto write_header = [&](const std::string& name,
+                          const std::vector<uint32_t>& words) {
+    std::ofstream f(dir.name + "/" + name, std::ios::binary);
+    for (const auto w : words) {
+      const char bytes[4] = {
+          static_cast<char>(w >> 24),
+          static_cast<char>(w >> 16),
+          static_cast<char>(w >> 8),
+          static_cast<char>(w)};
+      f.write(bytes, 4);
+    }
+  };
+  write_header("t10k-images-idx3-ubyte", {2051, 10000, 28, 28});
+  write_header("t10k-labels-idx1-ubyte", {2049, 10000});
+  ASSERT_THROWS_WITH(
+      torch::data::datasets::MNIST(
+          dir.name, torch::data::datasets::MNIST::Mode::kTest),
+      "is truncated");
+  std::remove((dir.name + "/t10k-images-idx3-ubyte").c_str());
+  std::remove((dir.name + "/t10k-labels-idx1-ubyte").c_str());
 }
 
 TEST(DataTest, CanSaveAndLoadDistributedRandomSampler) {
