@@ -100,7 +100,7 @@ bool ReduceLROnPlateauScheduler::is_better(float a) {
     auto rel_epsilon = 1.0 + threshold;
     return a > best * rel_epsilon;
   } else {
-    return a > best * threshold;
+    return a > best + threshold;
   }
 }
 

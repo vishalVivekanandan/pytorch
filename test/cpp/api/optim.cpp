@@ -564,6 +564,24 @@ TEST(OptimTest, CheckLRChange_ReduceLROnPlateau_Adam) {
   check_lr_change_for_reduce_on_plateau(
       optimizer, reduce_lr_on_plateau_scheduler, expected_epoch_lrs);
 }
+
+TEST(OptimTest, ReduceLROnPlateau_MaxAbsDetectsPlateau) {
+  auto parameters = torch::zeros({1});
+  auto optimizer = SGD({parameters}, SGDOptions(1.0));
+  ReduceLROnPlateauScheduler scheduler(
+      optimizer,
+      ReduceLROnPlateauScheduler::SchedulerMode::max,
+      /*factor=*/0.5,
+      /*patience=*/2,
+      /*threshold=*/0.01,
+      ReduceLROnPlateauScheduler::ThresholdMode::abs);
+  // A steadily worsening metric must count as "bad epochs".
+  for (const auto i : c10::irange(8)) {
+    scheduler.step(0.9f - 0.1f * static_cast<float>(i));
+  }
+  ASSERT_DOUBLE_EQ(optimizer.param_groups()[0].options().get_lr(), 0.25);
+}
+
 // Tests for Issue 141884: Parameter group inheritance functionality
 // Validates that partial options in parameter groups correctly inherit
 // defaults from the optimizer while preserving explicitly set values
