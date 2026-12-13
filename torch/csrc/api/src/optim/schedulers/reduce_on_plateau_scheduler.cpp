@@ -111,7 +111,7 @@ void ReduceLROnPlateauScheduler::init_is_better(
   if (mode == min) {
     mode_worse = std::numeric_limits<float>::max();
   } else {
-    mode_worse = std::numeric_limits<float>::min();
+    mode_worse = std::numeric_limits<float>::lowest();
   }
 
   this->mode = mode;
