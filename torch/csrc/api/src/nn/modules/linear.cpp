@@ -43,7 +43,7 @@ void LinearImpl::reset_parameters() {
   if (bias.defined()) {
     auto [fan_in, fan_out] =
         torch::nn::init::_calculate_fan_in_and_fan_out(weight);
-    const auto bound = 1 / std::sqrt(fan_in);
+    const auto bound = fan_in > 0 ? 1 / std::sqrt(fan_in) : 0.0;
     torch::nn::init::uniform_(bias, -bound, bound);
   }
 }

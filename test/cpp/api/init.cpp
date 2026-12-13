@@ -129,3 +129,12 @@ TEST(InitTest, CanInitializeCnnWithOrthogonal) {
   torch::nn::Conv2d conv_layer(torch::nn::Conv2dOptions(3, 2, 3).stride(2));
   torch::nn::init::orthogonal_(conv_layer->named_parameters()["weight"]);
 }
+
+TEST(InitTest, KaimingOnZeroElementTensorIsNoOp) {
+  auto w = torch::empty({4, 0});
+  ASSERT_NO_THROW(torch::nn::init::kaiming_uniform_(w));
+  ASSERT_NO_THROW(torch::nn::init::kaiming_normal_(w));
+  torch::nn::Linear lin(torch::nn::LinearOptions(0, 4));
+  ASSERT_EQ(lin->weight.sizes(), std::vector<int64_t>({4, 0}));
+  ASSERT_TRUE(torch::equal(lin->bias, torch::zeros({4})));
+}

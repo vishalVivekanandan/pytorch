@@ -185,6 +185,10 @@ Tensor kaiming_uniform_(
     FanModeType mode,
     NonlinearityType nonlinearity) {
   NoGradGuard guard;
+  if (tensor.numel() == 0) {
+    TORCH_WARN("Initializing zero-element tensors is a no-op");
+    return tensor;
+  }
   auto std = calculate_kaiming_std(tensor, a, mode, nonlinearity);
   // Calculate uniform bounds from standard deviation
   const auto bound = std::sqrt(3.0) * std;
@@ -198,6 +202,10 @@ Tensor kaiming_normal_(
     FanModeType mode,
     NonlinearityType nonlinearity) {
   NoGradGuard guard;
+  if (tensor.numel() == 0) {
+    TORCH_WARN("Initializing zero-element tensors is a no-op");
+    return tensor;
+  }
 
   auto std = calculate_kaiming_std(tensor, a, mode, nonlinearity);
   return tensor.normal_(0, std);
