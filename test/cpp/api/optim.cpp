@@ -547,6 +547,14 @@ TEST(OptimTest, CheckLRChange_StepLR_Adam) {
   check_lr_change(optimizer, step_lr_scheduler, expected_epoch_lrs);
 }
 
+TEST(OptimTest, StepLRRejectsZeroStepSize) {
+  auto parameters = torch::zeros({1});
+  auto optimizer = SGD({parameters}, SGDOptions(0.1));
+  ASSERT_THROWS_WITH(
+      StepLR(optimizer, /*step_size=*/0),
+      "Expected positive integer step_size");
+}
+
 TEST(OptimTest, CheckLRChange_ReduceLROnPlateau_Adam) {
   torch::Tensor parameters = torch::zeros({1});
   auto optimizer = Adam({parameters}, AdamOptions().lr(1e-3));

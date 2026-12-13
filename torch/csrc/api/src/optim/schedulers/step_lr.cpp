@@ -6,7 +6,12 @@ StepLR::StepLR(
     torch::optim::Optimizer& optimizer,
     const unsigned step_size,
     const double gamma)
-    : LRScheduler(optimizer), step_size_(step_size), gamma_(gamma) {}
+    : LRScheduler(optimizer), step_size_(step_size), gamma_(gamma) {
+  TORCH_CHECK(
+      step_size > 0,
+      "Expected positive integer step_size, but got ",
+      step_size);
+}
 
 std::vector<double> StepLR::get_lrs() {
   if (step_count_ == 0 || step_count_ % step_size_ != 0)
