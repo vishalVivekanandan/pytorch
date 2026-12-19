@@ -90,14 +90,17 @@ def fuse_conv_bn_weights(
         bn_b = torch.zeros_like(bn_rm)
     bn_var_rsqrt = torch.rsqrt(bn_rv + bn_eps)
 
+    scale = bn_w * bn_var_rsqrt
     if transpose:
-        shape = [1, -1] + [1] * (len(conv_w.shape) - 2)
+        # Transposed weight is (in_channels, out_channels / groups, ...), and each
+        # group of input channels produces its own slice of the output channels.
+        scale = scale.reshape(-1, conv_w.shape[1])
+        scale = scale.repeat_interleave(conv_w.shape[0] // scale.shape[0], dim=0)
     else:
-        shape = [-1, 1] + [1] * (len(conv_w.shape) - 2)
+        scale = scale.unsqueeze(1)
+    scale = scale.reshape(*scale.shape, *[1] * (conv_w.dim() - 2))
 
-    fused_conv_w = (conv_w * (bn_w * bn_var_rsqrt).reshape(shape)).to(
-        dtype=conv_weight_dtype
-    )
+    fused_conv_w = (conv_w * scale).to(dtype=conv_weight_dtype)
     fused_conv_b = ((conv_b - bn_rm) * bn_var_rsqrt * bn_w + bn_b).to(
         dtype=conv_bias_dtype
     )

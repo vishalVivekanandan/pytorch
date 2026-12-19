@@ -20038,6 +20038,28 @@ class TestFunctionalPickle(TestCase):
 class TestFusionUtils(TestCase):
     hw_classification = HardwareClassification.GENERIC
 
+    @parametrize_test("dim", [1, 2, 3])
+    @parametrize_test("channels", [(4, 6, 1), (4, 6, 2), (6, 9, 3), (4, 4, 4), (8, 2, 2), (4, 8, 4)])
+    @parametrize_test("affine", [True, False])
+    @parametrize_test("bias", [True, False])
+    def test_fuse_conv_transpose_bn_groups(self, dim, channels, affine, bias):
+        in_channels, out_channels, groups = channels
+        conv_cls = getattr(nn, f"ConvTranspose{dim}d")
+        bn_cls = getattr(nn, f"BatchNorm{dim}d")
+        conv = conv_cls(in_channels, out_channels, 3, groups=groups, bias=bias, dtype=torch.double).eval()
+        bn = bn_cls(out_channels, affine=affine, dtype=torch.double).eval()
+        # Distinct per-channel statistics, so that a wrong channel layout changes the output
+        bn.running_mean.normal_()
+        bn.running_var.uniform_(0.5, 4.0)
+        if affine:
+            nn.init.normal_(bn.weight)
+            nn.init.normal_(bn.bias)
+
+        x = torch.randn(2, in_channels, *[4] * dim, dtype=torch.double)
+        fused = torch.nn.utils.fusion.fuse_conv_bn_eval(conv, bn, transpose=True)
+        self.assertEqual(fused.weight.shape, conv.weight.shape)
+        self.assertEqual(fused(x), bn(conv(x)))
+
     def test_fuse_conv_bn_requires_grad(self):
         conv = torch.nn.Conv2d(3, 3, 3)
         bn = torch.nn.BatchNorm2d(3)
@@ -20659,6 +20681,7 @@ class TestFusedRMSNormOverrideNumerics(TestCase):
             self.assertIsNone(gw)
 
 
+instantiate_parametrized_tests(TestFusionUtils)
 instantiate_parametrized_tests(TestFusedRMSNormOverrideRouting)
 instantiate_parametrized_tests(TestFusedRMSNormOverrideNumerics)
 
