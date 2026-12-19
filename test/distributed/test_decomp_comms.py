@@ -486,6 +486,77 @@ class TestDecompGramMatrixAllGather(InductorTestCase):
         )
         self.assertEqual(_count_ops(traced.graph, c10d.all_reduce.default), 0)
 
+    def _trace_gram(self, fn):
+        with FakeTensorMode():
+            return make_fx(fn)(torch.randn(64, 32, device=self.device))
+
+    def test_no_transform_gram_after_split(self):
+        """Grams of the rank-local split result are not partial sums."""
+
+        def fn(x_shard):
+            gathered = c10d.all_gather_into_tensor.default(x_shard, 2, "0")
+            X = c10d.wait_tensor.default(gathered)
+            xi = operator.getitem(aten.split.Tensor(X, x_shard.shape[0], 0), 0)
+            xb = aten.mul.Tensor(xi, 2.0)
+            return (
+                aten.mm.default(aten.t.default(xi), xi),
+                aten.mm.default(aten.t.default(xb), xb),
+            )
+
+        traced = self._trace_gram(fn)
+        decomp_gram_matrix_all_gather(traced)
+
+        self.assertEqual(
+            _count_ops(traced.graph, c10d.all_gather_into_tensor.default), 1
+        )
+        self.assertEqual(_count_ops(traced.graph, c10d.all_reduce.default), 0)
+
+    def test_only_partial_grams_are_reduced(self):
+        """
+        Only Grams contracting the gathered dim before the split are partial sums.
+        A Gram of an already global Gram, or of the split result, is not.
+        """
+
+        def fn(x_shard):
+            gathered = c10d.all_gather_into_tensor.default(x_shard, 2, "0")
+            X = c10d.wait_tensor.default(gathered)
+            A = aten.mm.default(aten.t.default(X), X)
+            Y = aten.mm.default(X, aten.mm.default(A, aten.t.default(A)))
+            B = aten.mm.default(aten.t.default(Y), Y)
+            Z = aten.mm.default(Y, B)
+            zi = operator.getitem(aten.split.Tensor(Z, x_shard.shape[0], 0), 0)
+            return zi, aten.mm.default(aten.t.default(zi), zi)
+
+        traced = self._trace_gram(fn)
+        decomp_gram_matrix_all_gather(traced)
+
+        self.assertEqual(
+            _count_ops(traced.graph, c10d.all_gather_into_tensor.default), 0
+        )
+        # One each for A and B
+        self.assertEqual(_count_ops(traced.graph, c10d.all_reduce.default), 2)
+
+    def test_no_transform_other_mm_over_gathered_dim(self):
+        """A non-Gram mm over the gathered dim still needs the gathered tensor."""
+
+        def fn(x_shard):
+            gathered = c10d.all_gather_into_tensor.default(x_shard, 2, "0")
+            X = c10d.wait_tensor.default(gathered)
+            A = aten.mm.default(aten.t.default(X), X)
+            Y = aten.mm.default(X, A)
+            B = aten.mm.default(aten.t.default(Y), Y)
+            C = aten.mm.default(aten.t.default(aten.mul.Tensor(X, 2.0)), Y)
+            Z = aten.mm.default(Y, aten.add.Tensor(B, C))
+            return operator.getitem(aten.split.Tensor(Z, x_shard.shape[0], 0), 0)
+
+        traced = self._trace_gram(fn)
+        decomp_gram_matrix_all_gather(traced)
+
+        self.assertEqual(
+            _count_ops(traced.graph, c10d.all_gather_into_tensor.default), 1
+        )
+        self.assertEqual(_count_ops(traced.graph, c10d.all_reduce.default), 0)
+
 
 if __name__ == "__main__":
     run_tests()

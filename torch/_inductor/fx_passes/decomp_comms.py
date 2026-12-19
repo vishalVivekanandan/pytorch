@@ -311,14 +311,20 @@ def _reduction_includes_sharded_dim(node: fx.Node) -> bool:
     return True
 
 
+def _contracts_gathered_dim(mm_node: fx.Node, gathered_rows: int) -> bool:
+    lhs = mm_node.args[0]
+    lhs_val = lhs.meta.get("val") if isinstance(lhs, fx.Node) else None
+    return lhs_val is not None and int(lhs_val.shape[1]) == gathered_rows
+
+
 def _gram_shape_is_decomposable(gram_node: fx.Node, gathered_rows: int) -> bool:
-    """True if the Gram output shape doesn't depend on the gathered row count.
+    """True if the Gram contracts the gathered dim and no output dim depends on it.
 
     X.T @ X = sum(Xi.T @ Xi) only when the contraction dim is the sharded
     dim. If any output dim equals gathered_rows, the decomposition is invalid.
     """
     mm_val = gram_node.meta.get("val")
-    if mm_val is None:
+    if mm_val is None or not _contracts_gathered_dim(gram_node, gathered_rows):
         return False
     return (
         int(mm_val.shape[0]) != gathered_rows and int(mm_val.shape[1]) != gathered_rows
@@ -448,8 +454,13 @@ def decomp_gram_matrix_all_gather(gm: fx.GraphModule) -> fx.GraphModule:
         ):
             continue
 
+        # An mm outside the path to split, e.g. on the rank-local split result, is
+        # not a partial sum even though the all_gather is its ancestor.
+        chain = _collect_split_path_chain(info.entry_node, split_node)
         valid_grams = [
-            mm for mm in gram_mms if _gram_shape_is_decomposable(mm, gathered_rows)
+            mm
+            for mm in gram_mms
+            if mm in chain and _gram_shape_is_decomposable(mm, gathered_rows)
         ]
 
         if len(valid_grams) < _MIN_GRAM_MMS:
@@ -505,12 +516,19 @@ def decomp_gram_matrix_all_gather(gm: fx.GraphModule) -> fx.GraphModule:
             continue
 
         # Verify the rewritten region is closed over the path to split.
-        chain = _collect_split_path_chain(info.entry_node, split_node)
         if any(u is not split_node and u not in chain for n in chain for u in n.users):
             continue
 
         gram_set: OrderedSet[fx.Node] = OrderedSet(gram_mms)
         if _has_unsupported_sharded_reduction(chain, gram_set):
+            continue
+        # Any other mm over the gathered dim still needs the gathered tensor.
+        if any(
+            n.target is aten.mm.default
+            and n not in gram_set
+            and _contracts_gathered_dim(n, gathered_rows)
+            for n in chain
+        ):
             continue
 
         # === Transform ===
